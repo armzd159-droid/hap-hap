@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy Birthday</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #130b19 0%, #07060b 58%, #020204 100%);
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Sarabun', 'Noto Sans Thai', 'Sukhumvit Set', sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+    #bouquetCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #bouquetCanvas:active {
+      cursor: grabbing;
+    }
+    .glass-panel {
+      background: rgba(15, 12, 22, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 182, 213, 0.18);
+    }
+    .glass-card {
+      background: linear-gradient(155deg, rgba(28, 16, 36, 0.92) 0%, rgba(12, 10, 19, 0.95) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 168, 206, 0.28);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 40px rgba(244, 114, 182, 0.15);
+    }
+    .glow-text {
+      text-shadow: 0 0 22px rgba(244, 114, 182, 0.48), 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+    .btn-pill {
+      transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(244, 114, 182, 0.45);
+    }
+    .btn-pill:active {
+      transform: scale(0.95);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #ec4899 0%, #db2777 50%, #9333ea 100%);
+      box-shadow: 0 6px 24px rgba(236, 72, 153, 0.42);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 8px 28px rgba(236, 72, 153, 0.55);
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-anim {
+      animation: fadeInScale 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-screen 3D ASCII / Text Mosaic Canvas -->
+  <canvas id="bouquetCanvas" aria-label="ช่อดอกไม้ดิจิทัล 3 มิติสำหรับวันเกิดแต๊มป์"></canvas>
+
+  <!-- Top Header Overlay (Clean Happy Birthday only) -->
+  <header class="fixed top-0 inset-x-0 z-10 pointer-events-none px-4 pt-5 sm:pt-7 flex flex-col items-center text-center">
+    <h1 id="heroTitle" class="text-3xl sm:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-white to-amber-200 glow-text">
+      Happy Birthday<span id="recipientName" class="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-pink-200 to-amber-200"></span>
+    </h1>
+  </header>
+
+  <!-- Bottom Control Bar -->
+  <nav class="fixed bottom-4 sm:bottom-6 inset-x-0 z-10 px-3 flex flex-col items-center gap-2.5 pointer-events-none">
+    <div class="pointer-events-auto flex items-center justify-center flex-wrap gap-2 glass-panel rounded-full px-2.5 py-2 shadow-2xl">
+      <button id="openCardBtn" type="button" class="btn-primary text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+        <span>💌</span>
+        <span>เปิดการ์ดอวยพร</span>
+      </button>
+
+      <button id="zoomToggleBtn" type="button" class="btn-pill text-slate-100 text-xs sm:text-sm px-3.5 py-2 rounded-full border border-white/15 flex items-center gap-1.5 cursor-pointer" title="ซูมดูตัวอักษรใกล้ ๆ">
+        <span id="zoomIcon">🔍</span>
+        <span id="zoomLabel">ซูมดูคำ</span>
+      </button>
+
+      <button id="musicBtn" type="button" class="btn-pill text-slate-100 text-xs sm:text-sm px-3 py-2 rounded-full border border-white/15 flex items-center gap-1.5 cursor-pointer" title="เปิด/ปิดเพลงกล่องดนตรี Happy Birthday">
+        <span id="musicIcon">🔇</span>
+        <span class="hidden sm:inline" id="musicLabel">เพลง</span>
+      </button>
+
+      <button id="spinBtn" type="button" class="btn-pill text-slate-100 text-xs sm:text-sm px-3 py-2 rounded-full border border-white/15 flex items-center gap-1.5 cursor-pointer" title="หยุด/เล่นการหมุน">
+        <span id="spinIcon">⏸</span>
+      </button>
+
+      <button id="confettiBtn" type="button" class="btn-pill text-slate-100 text-xs sm:text-sm px-3 py-2 rounded-full border border-white/15 flex items-center gap-1.5 cursor-pointer" title="จุดพลุฉลองวันเกิด">
+        <span>🎉</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Birthday Greeting Card Modal -->
+  <div id="cardModal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-card modal-anim relative w-full max-w-md rounded-3xl p-6 sm:p-8 text-center">
+      <button id="closeCardBtn" type="button" aria-label="ปิดการ์ด" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+        ✕
+      </button>
+
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500/25 to-pink-500/25 border border-rose-400/30 text-3xl mb-4 animate-float">
+        🌹
+      </div>
+
+      <h2 class="text-2xl sm:text-3xl font-bold text-white mb-4">
+        Happy Birthday<span id="cardRecipient" class="text-rose-300"></span> 🎂
+      </h2>
+
+      <p id="cardMessage" class="text-sm sm:text-base leading-relaxed text-slate-200/95 mb-6 whitespace-pre-line">
+        สุขสันต์วันเกิดนะ 🎂
+        ส่งช่อดอกกุหลาบ เค้ก และกล่องของขวัญมาให้ในวันเกิดปีนี้
+        ขอให้มีความสุขมาก ๆ ในทุกวันนะ 🌹🎁
+      </p>
+
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 mb-6 text-xs text-slate-300/90 font-mono">
+        ลองกด <span class="text-rose-300">"ซูมดูคำ"</span> แล้วส่องใกล้ ๆ ที่ช่อกุหลาบ เค้ก และกล่องของขวัญดูสิ 🌹🎂🎁
+      </div>
+
+      <div class="flex items-center justify-center gap-2.5">
+        <button id="celebrateCardBtn" type="button" class="btn-primary text-white text-sm font-medium px-5 py-2.5 rounded-full cursor-pointer">
+          รับดอกไม้ &amp; ฉลองเลย 🎉
+        </button>
+        <button id="customizeToggleBtn" type="button" class="btn-pill text-slate-200 text-xs px-3.5 py-2.5 rounded-full border border-white/15 cursor-pointer">
+          แก้ไขข้อความ
+        </button>
+      </div>
+
+      <!-- Optional inline customizer for the sender before sharing -->
+      <div id="customizePanel" class="hidden mt-5 pt-5 border-t border-white/10 text-left space-y-3">
+        <div>
+          <label for="inputName" class="block text-xs text-slate-300 mb-1">ชื่อเจ้าของวันเกิด</label>
+          <input id="inputName" type="text" value="" placeholder="(เว้นว่างเพื่อแสดงเฉพาะ Happy Birthday)" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-pink-400" />
+        </div>
+        <div>
+          <label for="inputMessage" class="block text-xs text-slate-300 mb-1">ข้อความอวยพร</label>
+          <textarea id="inputMessage" rows="3" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-pink-400"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button id="copyShareUrlBtn" type="button" class="btn-pill text-xs text-pink-200 px-3 py-2 rounded-xl border border-pink-400/30 cursor-pointer">
+            คัดลอกพารามิเตอร์ลิงก์
+          </button>
+          <button id="applyCustomBtn" type="button" class="btn-primary text-xs text-white font-medium px-4 py-2 rounded-xl cursor-pointer">
+            อัปเดตการ์ด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-300 glass-panel px-4 py-2 rounded-full text-xs sm:text-sm text-pink-100 shadow-lg">
+    อัปเดตเรียบร้อยแล้ว
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. Personalization (URL query params ?to=...&msg=...)
+      // =========================================================
+      const DEFAULT_NAME = '';
+      const DEFAULT_MSG =
+        'สุขสันต์วันเกิดนะ 🎂\n' +
+        'ส่งช่อดอกกุหลาบ เค้ก และกล่องของขวัญมาให้ในวันเกิดปีนี้\n' +
+        'ขอให้มีความสุขมาก ๆ ในทุกวันนะ 🌹🎁';
+
+      const params = new URLSearchParams(window.location.search);
+      let currentName = (params.get('to') || DEFAULT_NAME).trim();
+      let currentMsg = (params.get('msg') || DEFAULT_MSG).trim() || DEFAULT_MSG;
+
+      const recipientNameEl = document.getElementById('recipientName');
+      const cardRecipientEl = document.getElementById('cardRecipient');
+      const cardMessageEl = document.getElementById('cardMessage');
+      const inputNameEl = document.getElementById('inputName');
+      const inputMessageEl = document.getElementById('inputMessage');
+      const toastEl = document.getElementById('toast');
+
+      function applyPersonalization() {
+        recipientNameEl.textContent = currentName ? `, ${currentName}` : '';
+        cardRecipientEl.textContent = currentName ? ` ${currentName}` : '';
+        cardMessageEl.textContent = currentMsg;
+        inputNameEl.value = currentName;
+        inputMessageEl.value = currentMsg;
+        document.title = currentName ? `Happy Birthday ${currentName}` : 'Happy Birthday';
+      }
+      applyPersonalization();
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('opacity-0');
+        toastEl.classList.add('opacity-100');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('opacity-100');
+          toastEl.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      // =========================================================
+      // 2. Math & Color Helpers
+      // =========================================================
+      const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // ~2.399963 rad
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const mix = (a, b, t) => a + (b - a) * t;
+      const mixRGB = (c1, c2, t) => [
+        mix(c1[0], c2[0], t),
+        mix(c1[1], c2[1], t),
+        mix(c1[2], c2[2], t),
+      ];
+
+      function normalize(x, y, z) {
+        const len = Math.hypot(x, y, z) || 1;
+        return [x / len, y / len, z / len];
+      }
+
+      function cross(ax, ay, az, bx, by, bz) {
+        return [
+          ay * bz - az * by,
+          az * bx - ax * bz,
+          ax * by - ay * bx,
+        ];
+      }
+
+      function makeFrame(dx, dy, dz) {
+        const [uy, vy, wy] = normalize(dx, dy, dz);
+        const ref = Math.abs(vy) < 0.92 ? [0, 1, 0] : [1, 0, 0];
+        const rx = cross(ref[0], ref[1], ref[2], uy, vy, wy);
+        const [ux, vx, wx] = normalize(rx[0], rx[1], rx[2]);
+        const [uz, vz, wz] = cross(uy, vy, wy, ux, vx, wx);
+        return { ux, vx, wx, uy, vy, wy, uz, vz, wz };
+      }
+
+      function applyFrame(lx, ly, lz, f, ox, oy, oz) {
+        return [
+          ox + lx * f.ux + ly * f.uy + lz * f.uz,
+          oy + lx * f.vx + ly * f.vy + lz * f.vz,
+          oz + lx * f.wx + ly * f.wy + lz * f.wz,
+        ];
+      }
+
+      function applyFrameDir(lx, ly, lz, f) {
+        return normalize(
+          lx * f.ux + ly * f.uy + lz * f.uz,
+          lx * f.vx + ly * f.vy + lz * f.vz,
+          lx * f.wx + ly * f.wy + lz * f.wz
+        );
+      }
+
+      // =========================================================
+      // 3. High-Density Procedural 3D Bouquet Point Cloud
+      // =========================================================
+      const MATERIALS = [
+        { name: 'rose', word: 'happy birthday ' },
+        { name: 'lily', word: 'happy birthday ' },
+        { name: 'paper', word: 'happy birthday ' },
+        { name: 'butterfly', word: 'happy birthday ' },
+        { name: 'leaf', word: 'happy birthday ' },
+        { name: 'ribbon', word: 'happy birthday ' },
+      ];
+
+      const ptsX = [];
+      const ptsY = [];
+      const ptsZ = [];
+      const normX = [];
+      const normY = [];
+      const normZ = [];
+      const colR = [];
+      const colG = [];
+      const colB = [];
+      const matId = [];
+      const wingSide = [];
+      const wingLocalX = [];
+      const wingLocalY = [];
+      const wingLocalZ = [];
+
+      function addPoint(x, y, z, nx, ny, nz, rgb, mId, wSide = 0, wlx = 0, wly = 0, wlz = 0) {
+        ptsX.push(x);
+        ptsY.push(y);
+        ptsZ.push(z);
+        normX.push(nx);
+        normY.push(ny);
+        normZ.push(nz);
+        colR.push(rgb[0]);
+        colG.push(rgb[1]);
+        colB.push(rgb[2]);
+        matId.push(mId);
+        wingSide.push(wSide);
+        wingLocalX.push(wlx);
+        wingLocalY.push(wly);
+        wingLocalZ.push(wlz);
+      }
+
+      // --- A. Dense Parametric 3D Rose ---
+      function buildRose(ox, oy, oz, dir, scale, palette) {
+        const frame = makeFrame(dir[0], dir[1], dir[2]);
+        const petals = 32;
+        const dark = palette.dark;
+        const mid = palette.mid;
+        const light = palette.light;
+
+        for (let k = 0; k < petals; k++) {
+          const q = k / (petals - 1);
+          const lean = 0.20 + 1.12 * Math.pow(q, 0.80);
+          const reach = scale * (0.14 + 0.36 * Math.pow(q, 0.72));
+          const span = 0.68 + 0.48 * (1 - q * 0.42);
+          const uSteps = 10;
+          const sSteps = 11;
+
+          for (let iu = 0; iu < uSteps; iu++) {
+            const u = -1 + (2 * iu) / (uSteps - 1);
+            const edge = Math.sqrt(Math.max(0.05, 1 - 0.70 * u * u));
+            for (let is = 1; is <= sSteps; is++) {
+              const s = is / sSteps;
+              const curl = Math.pow(s, 2.2) * (0.06 + 0.11 * q) * (1 - 0.32 * u * u);
+              const radius =
+                scale * (0.035 + 0.05 * q) +
+                reach * s * edge * Math.sin(lean) +
+                scale * 0.04 * u * u * (1 - 0.4 * q);
+              const height =
+                reach * s * edge * Math.cos(lean) * (1.0 - 0.14 * q) -
+                scale * 0.92 * curl +
+                scale * 0.09 * (1 - q);
+              const angle = GOLDEN * k + u * span * (0.65 + 0.35 * s);
+
+              const lx = radius * Math.cos(angle);
+              const lz = radius * Math.sin(angle);
+              const ly = height;
+
+              const [px, py, pz] = applyFrame(lx, ly, lz, frame, ox, oy, oz);
+              const [nx, ny, nz] = applyFrameDir(
+                Math.cos(angle) * (0.65 + 0.3 * q),
+                0.55 - 0.32 * q + 0.28 * s,
+                Math.sin(angle) * (0.65 + 0.3 * q),
+                frame
+              );
+
+              // Deep velvety shadow inside bud, luminous rim highlight on outer tips
+              const tone = clamp(
+                smoothstep(0.18, 0.96, s) * (0.58 + 0.42 * q) + 0.08 * Math.sin(k * 2.1),
+                0,
+                1
+              );
+              const baseCol = tone < 0.52
+                ? mixRGB(dark, mid, tone / 0.52)
+                : mixRGB(mid, light, (tone - 0.52) / 0.48);
+
+              addPoint(px, py, pz, nx, ny, nz, baseCol, 0);
+            }
+          }
+        }
+      }
+
+      // --- B. Dense Parametric 3D Lily (6-petal trumpet bloom + golden stamens) ---
+      function buildLily(ox, oy, oz, dir, scale) {
+        const frame = makeFrame(dir[0], dir[1], dir[2]);
+        const cBase = [190, 68, 134];
+        const cMid = [250, 186, 218];
+        const cTip = [255, 248, 252];
+        const cStamen = [255, 202, 74];
+
+        for (let p = 0; p < 6; p++) {
+          const baseAngle = (p * Math.PI) / 3 + (p % 2 === 0 ? 0 : 0.06);
+          const layerOffset = p % 2 === 0 ? 0.04 : -0.02;
+          const uSteps = 10;
+          const sSteps = 16;
+
+          for (let is = 1; is <= sSteps; is++) {
+            const s = is / sSteps;
+            const widthProfile = Math.sin(Math.pow(s, 0.78) * Math.PI) * (0.29 + 0.06 * (1 - s));
+            const radial = scale * (0.04 + 0.64 * Math.pow(s, 0.85));
+            const archY = scale * (0.48 * Math.sin(s * Math.PI * 0.66) - 0.14 * Math.pow(s, 2.4) + layerOffset);
+
+            for (let iu = 0; iu < uSteps; iu++) {
+              const u = -1 + (2 * iu) / (uSteps - 1);
+              const localW = u * widthProfile * scale;
+              const ruffle = Math.sin(s * 9 + u * 2) * 0.012 * scale * Math.abs(u);
+              const cup = -0.04 * scale * (1 - u * u) * Math.sin(s * Math.PI);
+
+              const ca = Math.cos(baseAngle);
+              const sa = Math.sin(baseAngle);
+              const lx = radial * ca - localW * sa;
+              const lz = radial * sa + localW * ca;
+              const ly = archY + cup + ruffle;
+
+              const [px, py, pz] = applyFrame(lx, ly, lz, frame, ox, oy, oz);
+              const [nx, ny, nz] = applyFrameDir(ca * 0.52, 0.85 - 0.35 * s, sa * 0.52, frame);
+
+              const stripe = Math.exp(-u * u * 7) * (1 - s * 0.75);
+              let col = s < 0.45
+                ? mixRGB(cBase, cMid, s / 0.45)
+                : mixRGB(cMid, cTip, (s - 0.45) / 0.55);
+              col = mixRGB(col, [238, 92, 158], stripe * 0.58);
+
+              addPoint(px, py, pz, nx, ny, nz, col, 1);
+            }
+          }
+        }
+
+        // Golden stamens in center
+        for (let st = 0; st < 6; st++) {
+          const ang = (st * Math.PI) / 3 + 0.25;
+          for (let i = 1; i <= 8; i++) {
+            const t = i / 8;
+            const r = scale * 0.17 * t;
+            const ly = scale * (0.08 + 0.33 * t);
+            const [px, py, pz] = applyFrame(r * Math.cos(ang), ly, r * Math.sin(ang), frame, ox, oy, oz);
+            const col = i >= 7 ? [255, 165, 32] : cStamen;
+            addPoint(px, py, pz, 0, 1, 0, col, 1);
+          }
+        }
+      }
+
+      // --- C. Bouquet Leaves ---
+      function buildLeaf(ox, oy, oz, dir, scale) {
+        const frame = makeFrame(dir[0], dir[1], dir[2]);
+        const cDark = [16, 94, 52];
+        const cLight = [78, 212, 128];
+
+        for (let is = 1; is <= 14; is++) {
+          const s = is / 14;
+          const w = Math.sin(s * Math.PI) * 0.24 * scale;
+          for (let iu = -3; iu <= 3; iu++) {
+            const u = iu / 3;
+            const lx = u * w;
+            const ly = s * 0.64 * scale;
+            const lz = Math.pow(s, 1.8) * 0.18 * scale + (1 - u * u) * 0.02 * scale;
+            const [px, py, pz] = applyFrame(lx, ly, lz, frame, ox, oy, oz);
+            const [nx, ny, nz] = applyFrameDir(u * 0.2, 0.7, 0.7, frame);
+            const col = mixRGB(cDark, cLight, smoothstep(0.1, 0.9, s) * 0.85);
+            addPoint(px, py, pz, nx, ny, nz, col, 4);
+          }
+        }
+      }
+
+      // --- D. Sculpted Boutique Wrapping Paper Cone & Ribbon ---
+      function buildWrappingPaper() {
+        const PAPER_DARK = [104, 42, 90];
+        const PAPER_MID = [194, 112, 162];
+        const PAPER_LIGHT = [248, 198, 224];
+
+        const vSteps = 72;
+        const aSteps = 104;
+        for (let iv = 0; iv <= vSteps; iv++) {
+          const v = iv / vSteps;
+          for (let ia = 0; ia < aSteps; ia++) {
+            const theta = (ia / aSteps) * Math.PI * 2;
+            const backBoost = Math.max(0, -Math.sin(theta));
+            const maxV = 0.62 + 0.38 * Math.pow(backBoost, 0.75);
+            if (v > maxV) continue;
+
+            // Open front neckline so roses shine cleanly
+            if (Math.sin(theta) > 0.34 && v > 0.55 - 0.14 * Math.sin(theta)) continue;
+
+            const pinch = Math.exp(-Math.pow((v - 0.26) / 0.14, 2));
+            const baseR = 0.16 + 0.75 * Math.pow(v, 1.08) - 0.075 * pinch;
+            const pleat = 0.048 * Math.pow(v, 1.3) * Math.sin(theta * 7 + v * 1.4);
+            const r = baseR + pleat;
+
+            const y = -1.25 + v * 1.98 + 0.12 * backBoost * Math.pow(v, 1.8);
+            const x = r * Math.cos(theta);
+            const z = r * Math.sin(theta);
+
+            const [nx, ny, nz] = normalize(Math.cos(theta), 0.22, Math.sin(theta));
+            const foldShade = 0.5 + 0.5 * Math.sin(theta * 7 + v * 1.4);
+            const tone = clamp(0.18 + 0.56 * v + 0.26 * foldShade, 0, 1);
+            const col = tone < 0.55
+              ? mixRGB(PAPER_DARK, PAPER_MID, tone / 0.55)
+              : mixRGB(PAPER_MID, PAPER_LIGHT, (tone - 0.55) / 0.45);
+
+            addPoint(x, y, z, nx, ny, nz, col, 2);
+          }
+        }
+
+        // Ribbon band around waist
+        const RIBBON_DARK = [188, 42, 108];
+        const RIBBON_LIGHT = [255, 168, 212];
+        for (let ih = -3; ih <= 3; ih++) {
+          const y = -0.72 + ih * 0.018;
+          const r = 0.268;
+          for (let ia = 0; ia < 60; ia++) {
+            const theta = (ia / 60) * Math.PI * 2;
+            const x = r * Math.cos(theta);
+            const z = r * Math.sin(theta);
+            const col = mixRGB(RIBBON_DARK, RIBBON_LIGHT, 0.5 + 0.5 * Math.cos(theta - 0.6));
+            addPoint(x, y, z, Math.cos(theta), 0.1, Math.sin(theta), col, 5);
+          }
+        }
+
+        // Bow loops & flowing tails at front
+        for (let side of [-1, 1]) {
+          for (let t = 0; t <= 28; t++) {
+            const a = (t / 28) * Math.PI;
+            for (let w = -1; w <= 1; w++) {
+              const lx = side * (0.04 + 0.24 * Math.sin(a));
+              const ly = -0.72 + 0.12 * Math.sin(a * 2) * 0.65 + w * 0.018;
+              const lz = 0.29 + 0.09 * Math.sin(a);
+              addPoint(lx, ly, lz, side * 0.4, 0.3, 0.85, RIBBON_LIGHT, 5);
+            }
+          }
+          for (let t = 1; t <= 26; t++) {
+            const f = t / 26;
+            for (let w = -1; w <= 1; w++) {
+              const lx = side * (0.04 + 0.15 * f + 0.03 * Math.sin(f * 5)) + w * 0.014;
+              const ly = -0.74 - 0.42 * f;
+              const lz = 0.29 + 0.05 * Math.sin(f * 3);
+              addPoint(lx, ly, lz, 0, 0.2, 0.95, mixRGB(RIBBON_LIGHT, RIBBON_DARK, f * 0.5), 5);
+            }
+          }
+        }
+      }
+
+      // --- E. Iridescent Blue Morpho Butterfly (Perched & hovering upper-right) ---
+      const BUTTERFLY_ORIGIN = [0.78, 0.90, 0.26];
+      const BUTTERFLY_FRAME = makeFrame(-0.38, 0.82, 0.42);
+
+      function buildButterfly() {
+        const WING_EDGE = [14, 42, 118];
+        const WING_MID = [14, 148, 255];
+        const WING_BRIGHT = [138, 238, 255];
+
+        // Body & antennae
+        for (let i = -7; i <= 7; i++) {
+          const ly = i * 0.018;
+          const [px, py, pz] = applyFrame(0, ly, 0, BUTTERFLY_FRAME, BUTTERFLY_ORIGIN[0], BUTTERFLY_ORIGIN[1], BUTTERFLY_ORIGIN[2]);
+          addPoint(px, py, pz, 0, 0.5, 0.8, [195, 235, 255], 3, 0);
+        }
+
+        // Dense Forewings & Hindwings (left = -1, right = +1)
+        for (let side of [-1, 1]) {
+          // Forewing
+          for (let rStep = 1; rStep <= 18; rStep++) {
+            const rf = rStep / 18;
+            for (let aStep = 0; aStep <= 16; aStep++) {
+              const af = aStep / 16;
+              const angle = -0.15 + af * 1.15;
+              const maxR = 0.36 * (0.65 + 0.35 * Math.sin(af * Math.PI));
+              const rad = rf * maxR;
+              const wlx = side * rad * Math.cos(angle);
+              const wly = rad * Math.sin(angle) + 0.03;
+              const wlz = 0.02 * rf * Math.sin(af * Math.PI);
+
+              const edgeFactor = smoothstep(0.76, 1.0, rf);
+              let col = mixRGB(WING_BRIGHT, WING_MID, rf * 0.72);
+              col = mixRGB(col, WING_EDGE, edgeFactor * 0.82);
+
+              addPoint(0, 0, 0, 0, 0.4, 0.9, col, 3, side, wlx, wly, wlz);
+            }
+          }
+          // Hindwing
+          for (let rStep = 1; rStep <= 15; rStep++) {
+            const rf = rStep / 15;
+            for (let aStep = 0; aStep <= 14; aStep++) {
+              const af = aStep / 14;
+              const angle = -1.28 + af * 1.08;
+              const maxR = 0.27 * (0.7 + 0.3 * Math.sin(af * Math.PI));
+              const rad = rf * maxR;
+              const wlx = side * rad * Math.cos(angle);
+              const wly = rad * Math.sin(angle) - 0.02;
+              const wlz = 0.015 * rf;
+
+              const edgeFactor = smoothstep(0.75, 1.0, rf);
+              let col = mixRGB(WING_BRIGHT, WING_MID, rf * 0.78);
+              col = mixRGB(col, WING_EDGE, edgeFactor * 0.82);
+
+              addPoint(0, 0, 0, 0, 0.4, 0.9, col, 3, side, wlx, wly, wlz);
+            }
+          }
+        }
+      }
+
+      // --- F. 3D Birthday Cake (Two-tier cake + strawberry drip + glowing candles) ---
+      function buildCake(cx, baseY, cz, scale) {
+        const CAKE_BASE_DARK  = [210, 152, 98];
+        const CAKE_BASE_LIGHT = [255, 224, 178];
+        const ICING_DARK      = [232, 98, 154];
+        const ICING_LIGHT     = [255, 206, 228];
+        const CREAM_WHITE     = [255, 246, 238];
+        const CANDLE_A        = [96, 212, 255];
+        const CANDLE_B        = [255, 160, 210];
+        const FLAME_OUTER     = [255, 140, 20];
+        const FLAME_CORE      = [255, 246, 150];
+
+        function addTier(y0, tierH, radius, isTop) {
+          const hSteps = 18;
+          const aSteps = 54;
+          for (let ih = 0; ih <= hSteps; ih++) {
+            const v = ih / hSteps;
+            const y = y0 + v * tierH;
+            for (let ia = 0; ia < aSteps; ia++) {
+              const theta = (ia / aSteps) * Math.PI * 2;
+              const x = cx + radius * Math.cos(theta);
+              const z = cz + radius * Math.sin(theta);
+              const drip = 0.68 + 0.16 * Math.sin(theta * 8 + (isTop ? 1.0 : 0.0));
+              let col;
+              if (v > drip) {
+                col = mixRGB(ICING_DARK, ICING_LIGHT, smoothstep(drip, 1.0, v));
+              } else {
+                const band = Math.abs(v - 0.36) < 0.08;
+                col = band
+                  ? CREAM_WHITE
+                  : mixRGB(CAKE_BASE_DARK, CAKE_BASE_LIGHT, 0.35 + 0.65 * v);
+              }
+              addPoint(x, y, z, Math.cos(theta), 0.12, Math.sin(theta), col, 5);
+            }
+          }
+          // Top frosted disc
+          const rSteps = 10;
+          for (let ir = 0; ir <= rSteps; ir++) {
+            const rf = ir / rSteps;
+            const r = rf * radius;
+            const ringSteps = Math.max(8, Math.round(rf * 48));
+            for (let ia = 0; ia < ringSteps; ia++) {
+              const theta = (ia / ringSteps) * Math.PI * 2;
+              const x = cx + r * Math.cos(theta);
+              const z = cz + r * Math.sin(theta);
+              const col = rf > 0.82 ? CREAM_WHITE : mixRGB(ICING_LIGHT, CREAM_WHITE, 1 - rf * 0.65);
+              addPoint(x, y0 + tierH, z, 0, 1, 0, col, 5);
+            }
+          }
+        }
+
+        // Bottom tier & top tier
+        const h1 = 0.34 * scale;
+        const r1 = 0.44 * scale;
+        const h2 = 0.28 * scale;
+        const r2 = 0.30 * scale;
+        addTier(baseY, h1, r1, false);
+        addTier(baseY + h1, h2, r2, true);
+
+        // 3 Birthday Candles with animated flickering flames (wSide = 2 marks flame)
+        const candleOffsets = [
+          [-0.12 * scale,  0.04 * scale],
+          [ 0.00 * scale, -0.08 * scale],
+          [ 0.12 * scale,  0.05 * scale],
+        ];
+        const topY = baseY + h1 + h2;
+        candleOffsets.forEach(([ox, oz], idx) => {
+          const ch = 0.24 * scale;
+          const cr = 0.032 * scale;
+          for (let ih = 0; ih <= 10; ih++) {
+            const v = ih / 10;
+            const y = topY + v * ch;
+            const col = (ih % 2 === 0) ? (idx === 1 ? CANDLE_B : CANDLE_A) : CREAM_WHITE;
+            for (let ia = 0; ia < 10; ia++) {
+              const a = (ia / 10) * Math.PI * 2;
+              addPoint(cx + ox + cr * Math.cos(a), y, cz + oz + cr * Math.sin(a), Math.cos(a), 0.2, Math.sin(a), col, 5);
+            }
+          }
+          // Glowing flame teardrop
+          for (let fy = 0; fy <= 8; fy++) {
+            const vf = fy / 8;
+            const fr = Math.sin(vf * Math.PI) * 0.045 * scale;
+            const py = topY + ch + 0.02 * scale + vf * 0.14 * scale;
+            const fCol = vf < 0.45 ? FLAME_CORE : mixRGB(FLAME_CORE, FLAME_OUTER, (vf - 0.45) / 0.55);
+            for (let ia = 0; ia < 8; ia++) {
+              const a = (ia / 8) * Math.PI * 2;
+              const fx = cx + ox + fr * Math.cos(a);
+              const fz = cz + oz + fr * Math.sin(a);
+              addPoint(fx, py, fz, 0, 1, 0, fCol, 5, 2, idx, vf, 0);
+            }
+          }
+        });
+      }
+
+      // --- G. 3D Gift Box (Festive ribbon-wrapped box + overhanging lid + golden bow) ---
+      function buildGiftBox(gx, baseY, gz, size, yaw) {
+        const BOX_DARK   = [132, 48, 198];
+        const BOX_MID    = [188, 92, 248];
+        const BOX_LIGHT  = [236, 178, 255];
+        const GOLD_DARK  = [212, 152, 18];
+        const GOLD_LIGHT = [255, 236, 120];
+
+        const cyaw = Math.cos(yaw);
+        const syaw = Math.sin(yaw);
+        const rotBox = (lx, ly, lz) => [
+          gx + lx * cyaw + lz * syaw,
+          baseY + ly,
+          gz - lx * syaw + lz * cyaw,
+        ];
+        const rotNorm = (nx, ny, nz) => normalize(
+          nx * cyaw + nz * syaw,
+          ny,
+          -nx * syaw + nz * cyaw
+        );
+
+        const half = size * 0.5;
+        const boxH = size * 0.78;
+        const lidH = size * 0.18;
+        const lidHalf = half * 1.07;
+        const ribbonHalf = size * 0.11;
+
+        function addBoxFace(uMin, uMax, vMin, vMax, stepsU, stepsV, mapFn, nLocal, isLid) {
+          for (let iu = 0; iu <= stepsU; iu++) {
+            const u = mix(uMin, uMax, iu / stepsU);
+            for (let iv = 0; iv <= stepsV; iv++) {
+              const v = mix(vMin, vMax, iv / stepsV);
+              const [lx, ly, lz, isRibbon] = mapFn(u, v);
+              const [px, py, pz] = rotBox(lx, ly, lz);
+              const [nx, ny, nz] = rotNorm(nLocal[0], nLocal[1], nLocal[2]);
+              let col;
+              if (isRibbon) {
+                col = mixRGB(GOLD_DARK, GOLD_LIGHT, 0.45 + 0.55 * (iv / stepsV));
+              } else {
+                const shade = isLid ? 0.65 : 0.25 + 0.55 * (iv / stepsV);
+                col = shade < 0.5
+                  ? mixRGB(BOX_DARK, BOX_MID, shade * 2)
+                  : mixRGB(BOX_MID, BOX_LIGHT, (shade - 0.5) * 2);
+              }
+              addPoint(px, py, pz, nx, ny, nz, col, 2);
+            }
+          }
+        }
+
+        // 4 Vertical sides of main box
+        const sU = 18, sV = 16;
+        addBoxFace(-half, half, 0, boxH, sU, sV, (u, v) => [u, v,  half, Math.abs(u) < ribbonHalf], [0, 0, 1], false);
+        addBoxFace(-half, half, 0, boxH, sU, sV, (u, v) => [u, v, -half, Math.abs(u) < ribbonHalf], [0, 0, -1], false);
+        addBoxFace(-half, half, 0, boxH, sU, sV, (u, v) => [ half, v, u, Math.abs(u) < ribbonHalf], [1, 0, 0], false);
+        addBoxFace(-half, half, 0, boxH, sU, sV, (u, v) => [-half, v, u, Math.abs(u) < ribbonHalf], [-1, 0, 0], false);
+
+        // Overhanging Lid (4 sides + top)
+        const lU = 20, lV = 6;
+        addBoxFace(-lidHalf, lidHalf, boxH, boxH + lidH, lU, lV, (u, v) => [u, v,  lidHalf, Math.abs(u) < ribbonHalf], [0, 0, 1], true);
+        addBoxFace(-lidHalf, lidHalf, boxH, boxH + lidH, lU, lV, (u, v) => [u, v, -lidHalf, Math.abs(u) < ribbonHalf], [0, 0, -1], true);
+        addBoxFace(-lidHalf, lidHalf, boxH, boxH + lidH, lU, lV, (u, v) => [ lidHalf, v, u, Math.abs(u) < ribbonHalf], [1, 0, 0], true);
+        addBoxFace(-lidHalf, lidHalf, boxH, boxH + lidH, lU, lV, (u, v) => [-lidHalf, v, u, Math.abs(u) < ribbonHalf], [-1, 0, 0], true);
+        addBoxFace(-lidHalf, lidHalf, -lidHalf, lidHalf, lU, lU, (u, v) => [u, boxH + lidH, v, Math.abs(u) < ribbonHalf || Math.abs(v) < ribbonHalf], [0, 1, 0], true);
+
+        // Sculpted 3D Golden Bow on top of lid (4 loops)
+        const topY = boxH + lidH;
+        for (let b = 0; b < 4; b++) {
+          const ang = (b * Math.PI) / 2 + Math.PI / 4;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          for (let t = 0; t <= 22; t++) {
+            const a = (t / 22) * Math.PI;
+            const rLoop = size * 0.30 * Math.sin(a);
+            const hLoop = size * 0.22 * Math.sin(a) * Math.cos(a * 0.35);
+            for (let w = -1; w <= 1; w++) {
+              const offset = w * size * 0.028;
+              const lx = rLoop * ca - offset * sa;
+              const lz = rLoop * sa + offset * ca;
+              const ly = topY + hLoop + 0.02;
+              const [px, py, pz] = rotBox(lx, ly, lz);
+              const [nx, ny, nz] = rotNorm(ca * 0.4, 0.85, sa * 0.4);
+              addPoint(px, py, pz, nx, ny, nz, GOLD_LIGHT, 5);
+            }
+          }
+        }
+      }
+
+      // Assemble Rose Bouquet (center) + Birthday Cake (left) + Gift Box (right)
+      function buildBouquet() {
+        buildWrappingPaper();
+
+        const deepCrimson = { dark: [92, 6, 30], mid: [216, 20, 68], light: [255, 134, 168] };
+        const classicRed  = { dark: [118, 10, 42], mid: [238, 34, 88], light: [255, 162, 192] };
+        const velvetRose  = { dark: [134, 18, 56], mid: [248, 62, 116], light: [255, 190, 214] };
+        const blushRose   = { dark: [162, 42, 86], mid: [250, 110, 158], light: [255, 218, 234] };
+
+        // Center hero rose
+        buildRose(0.00, 0.34, 0.16, [0.02, 0.88, 0.48], 0.96, classicRed);
+
+        // Inner front & side roses
+        buildRose(-0.36, 0.18, 0.18, [-0.46, 0.74, 0.48], 0.86, deepCrimson);
+        buildRose(0.36, 0.18, 0.16, [0.46, 0.74, 0.48], 0.86, velvetRose);
+        buildRose(0.00, 0.04, 0.34, [0.00, 0.56, 0.82], 0.82, velvetRose);
+
+        // Upper crown of roses
+        buildRose(-0.22, 0.54, 0.00, [-0.28, 0.92, 0.24], 0.88, blushRose);
+        buildRose(0.24, 0.54, -0.02, [0.30, 0.92, 0.22], 0.88, classicRed);
+        buildRose(0.00, 0.68, -0.18, [0.00, 0.98, 0.16], 0.90, deepCrimson);
+
+        // Back / side fullness roses
+        buildRose(-0.44, 0.40, -0.18, [-0.62, 0.76, -0.16], 0.82, classicRed);
+        buildRose(0.44, 0.40, -0.18, [0.62, 0.76, -0.16], 0.82, blushRose);
+
+        // Fresh emerald rose leaves framing the bouquet rim
+        buildLeaf(-0.58, 0.24, 0.12, [-0.82, 0.52, 0.24], 0.68);
+        buildLeaf(0.58, 0.24, 0.12, [0.82, 0.52, 0.24], 0.68);
+        buildLeaf(-0.28, 0.02, 0.40, [-0.42, 0.38, 0.82], 0.60);
+        buildLeaf(0.28, 0.02, 0.40, [0.42, 0.38, 0.82], 0.60);
+        buildLeaf(-0.36, 0.58, -0.32, [-0.48, 0.80, -0.36], 0.64);
+        buildLeaf(0.36, 0.58, -0.32, [0.48, 0.80, -0.36], 0.64);
+        buildLeaf(0.00, 0.66, -0.40, [0.00, 0.84, -0.54], 0.64);
+
+        // 3D Birthday Cake (left) & 3D Gift Box (right) cleanly separated from bouquet
+        buildCake(-1.24, -0.90, 0.26, 0.95);
+        buildGiftBox(1.22, -0.90, 0.24, 0.72, -0.36);
+      }
+      buildBouquet();
+
+      // Ambient floating sparkle particles
+      const sparkles = Array.from({ length: 44 }, (_, i) => ({
+        angle: (i / 44) * Math.PI * 2,
+        radius: 1.05 + Math.random() * 0.75,
+        y: -1.1 + Math.random() * 2.35,
+        speed: 0.14 + Math.random() * 0.26,
+        phase: Math.random() * Math.PI * 2,
+        char: ['✦', '·', '✧', '*'][i % 4],
+      }));
+
+      // =========================================================
+      // 4. Canvas Setup, Camera & Interactive Controls
+      // =========================================================
+      const canvas = document.getElementById('bouquetCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      let rotY = -0.22;
+      let rotX = 0.12;
+      let targetZoom = 1.0;
+      let currentZoom = 1.0;
+      let autoSpin = true;
+      let isZoomedPreset = false;
+
+      const activePointers = new Map();
+      let lastDragX = 0;
+      let lastDragY = 0;
+      let lastPinchDist = 0;
+      let isDragging = false;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = true;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1 && isDragging) {
+          const dx = e.clientX - lastDragX;
+          const dy = e.clientY - lastDragY;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          rotY += dx * 0.0085;
+          rotX = clamp(rotX + dy * 0.0065, -0.58, 0.72);
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist > 0) {
+            const delta = (dist - lastPinchDist) * 0.006;
+            targetZoom = clamp(targetZoom + delta, 0.75, 2.8);
+            syncZoomButton();
+          }
+          lastPinchDist = dist;
+        }
+      });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = 0;
+        if (activePointers.size === 0) isDragging = false;
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetZoom = clamp(targetZoom - e.deltaY * 0.0012, 0.75, 2.8);
+        syncZoomButton();
+      }, { passive: false });
+
+      // =========================================================
+      // 5. High-Resolution Colored ASCII / Text Mosaic Renderer
+      // =========================================================
+      let zBuf = new Float32Array(0);
+      let idxBuf = new Int32Array(0);
+      let shadeBuf = new Float32Array(0);
+      let animFrameId = null;
+      let startTime = performance.now();
+      let lastTime = startTime;
+
+      const L1 = normalize(0.45, 0.72, 0.52);
+      const L2 = normalize(-0.65, 0.25, -0.71);
+
+      function render(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        const elapsed = (now - startTime) / 1000;
+
+        if (autoSpin && !isDragging) {
+          rotY += dt * 0.42;
+        }
+        currentZoom += (targetZoom - currentZoom) * Math.min(1, dt * 8);
+
+        // Background radial vignette
+        const bgGrad = ctx.createRadialGradient(
+          width * 0.5, height * 0.46, 10,
+          width * 0.5, height * 0.48, Math.max(width, height) * 0.68
+        );
+        bgGrad.addColorStop(0, '#160c1f');
+        bgGrad.addColorStop(0.55, '#07060c');
+        bgGrad.addColorStop(1, '#020204');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Fine micro-text at normal view (lush bouquet silhouette),
+        // smoothly enlarges when zooming in so words are crisp & readable!
+        const minDim = Math.min(width, height);
+        const fontSize = clamp(Math.round((minDim / 108) * (0.42 + 0.58 * currentZoom) * 1.18), 7, 17);
+        const cw = Math.max(4.5, fontSize * 0.62);
+        const ch = Math.max(6.2, fontSize * 0.90);
+
+        const cols = Math.ceil(width / cw);
+        const rows = Math.ceil(height / ch);
+        const totalCells = cols * rows;
+
+        if (zBuf.length < totalCells) {
+          zBuf = new Float32Array(totalCells);
+          idxBuf = new Int32Array(totalCells);
+          shadeBuf = new Float32Array(totalCells);
+        }
+        zBuf.fill(-1e9, 0, totalCells);
+        idxBuf.fill(-1, 0, totalCells);
+
+        const cy = Math.cos(rotY);
+        const sy = Math.sin(rotY);
+        const cx = Math.cos(rotX);
+        const sx = Math.sin(rotX);
+
+        const camDist = 4.75;
+        const projScale = minDim * 0.92 * currentZoom;
+        const centerX = width * 0.5;
+        const zoomOffsetY = (currentZoom - 1.0) * minDim * 0.14;
+        const centerY = height * 0.50 + zoomOffsetY;
+
+        const flap = 0.28 + 0.42 * Math.sin(elapsed * 4.6);
+        const bobY = 0.035 * Math.sin(elapsed * 2.1);
+        const cosFlap = Math.cos(flap);
+        const sinFlap = Math.sin(flap);
+
+        const totalPts = ptsX.length;
+        for (let i = 0; i < totalPts; i++) {
+          let x = ptsX[i];
+          let y = ptsY[i];
+          let z = ptsZ[i];
+
+          const ws = wingSide[i];
+          if (ws === 2) {
+            // Gentle candle flame flicker
+            const cIdx = wingLocalX[i];
+            const vf = wingLocalY[i];
+            x += Math.sin(elapsed * 9.5 + cIdx * 2.1 + vf * 4.0) * 0.014 * vf;
+            y += Math.cos(elapsed * 12.0 + cIdx * 1.7) * 0.012 * vf;
+          } else if (ws !== 0) {
+            const lx = wingLocalX[i];
+            const ly = wingLocalY[i];
+            const lz = wingLocalZ[i];
+            const ax = Math.abs(lx);
+            const flx = ws * (ax * cosFlap);
+            const flz = lz + ax * sinFlap;
+            const [bx, by, bz] = applyFrame(
+              flx,
+              ly,
+              flz,
+              BUTTERFLY_FRAME,
+              BUTTERFLY_ORIGIN[0],
+              BUTTERFLY_ORIGIN[1] + bobY,
+              BUTTERFLY_ORIGIN[2]
+            );
+            x = bx;
+            y = by;
+            z = bz;
+          }
+
+          const x1 = x * cy + z * sy;
+          const z1 = -x * sy + z * cy;
+          const y2 = y * cx - z1 * sx;
+          const z2 = y * sx + z1 * cx;
+
+          const denom = camDist - z2;
+          if (denom <= 0.3) continue;
+
+          const inv = projScale / denom;
+          const screenX = centerX + x1 * inv;
+          const screenY = centerY - y2 * inv;
+
+          const gx = Math.floor(screenX / cw);
+          const gy = Math.floor(screenY / ch);
+          if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) continue;
+
+          const cellIdx = gy * cols + gx;
+          if (z2 > zBuf[cellIdx]) {
+            zBuf[cellIdx] = z2;
+            idxBuf[cellIdx] = i;
+
+            const nx0 = normX[i];
+            const ny0 = normY[i];
+            const nz0 = normZ[i];
+            const nx1 = nx0 * cy + nz0 * sy;
+            const nz1 = -nx0 * sy + nz0 * cy;
+            const ny2 = ny0 * cx - nz1 * sx;
+            const nz2 = ny0 * sx + nz1 * cx;
+
+            const diff1 = Math.max(0, nx1 * L1[0] + ny2 * L1[1] + nz2 * L1[2]);
+            const rim = Math.max(0, nx1 * L2[0] + ny2 * L2[1] + nz2 * L2[2]) * 0.35;
+            const depthFade = clamp(0.68 + 0.34 * ((z2 + 1.1) / 2.2), 0.45, 1.18);
+            shadeBuf[cellIdx] = clamp((0.46 + 0.68 * diff1 + rim) * depthFade, 0.34, 1.28);
+          }
+        }
+
+        // Draw subtle ambient sparkles
+        ctx.font = `600 ${Math.max(9, Math.round(fontSize * 1.15))}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let s = 0; s < sparkles.length; s++) {
+          const sp = sparkles[s];
+          const a = sp.angle + elapsed * sp.speed;
+          const sx3 = sp.radius * Math.cos(a);
+          const sz3 = sp.radius * Math.sin(a);
+          const sy3 = sp.y + 0.08 * Math.sin(elapsed * 1.4 + sp.phase);
+
+          const x1 = sx3 * cy + sz3 * sy;
+          const z1 = -sx3 * sy + sz3 * cy;
+          const y2 = sy3 * cx - z1 * sx;
+          const z2 = sy3 * sx + z1 * cx;
+          const denom = camDist - z2;
+          if (denom <= 0.4) continue;
+
+          const px = centerX + (x1 * projScale) / denom;
+          const py = centerY - (y2 * projScale) / denom;
+          const twinkle = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.8 + sp.phase));
+          ctx.fillStyle = `rgba(255, 198, 232, ${twinkle.toFixed(2)})`;
+          ctx.fillText(sp.char, px, py);
+        }
+
+        // Draw colored ASCII / Text Mosaic cells
+        ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+
+        for (let gy = 0; gy < rows; gy++) {
+          const rowOffset = gy * cols;
+          const py = gy * ch;
+          for (let gx = 0; gx < cols; gx++) {
+            const pIdx = idxBuf[rowOffset + gx];
+            if (pIdx === -1) continue;
+
+            const m = MATERIALS[matId[pIdx]];
+            const word = m.word;
+            const chChar = word[(gx + (gy % 2) * 2) % word.length];
+            const sh = shadeBuf[rowOffset + gx] * (chChar === ' ' ? 0.72 : 1.0);
+            const r = clamp(Math.round(colR[pIdx] * sh), 0, 255);
+            const g = clamp(Math.round(colG[pIdx] * sh), 0, 255);
+            const b = clamp(Math.round(colB[pIdx] * sh), 0, 255);
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillText(chChar === ' ' ? '·' : chChar, gx * cw, py);
+          }
+        }
+
+        animFrameId = requestAnimationFrame(render);
+      }
+
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(render);
+
+      // =========================================================
+      // 6. Synthesized Happy Birthday Music Box (Web Audio API)
+      // =========================================================
+      let audioCtx = null;
+      let musicPlaying = false;
+      let musicTimer = null;
+      let noteIndex = 0;
+
+      const MELODY = [
+        [261.63, 0.75], [261.63, 0.25], [293.66, 1.0], [261.63, 1.0], [349.23, 1.0], [329.63, 2.0],
+        [261.63, 0.75], [261.63, 0.25], [293.66, 1.0], [261.63, 1.0], [392.00, 1.0], [349.23, 2.0],
+        [261.63, 0.75], [261.63, 0.25], [523.25, 1.0], [440.00, 1.0], [349.23, 1.0], [329.63, 1.0], [293.66, 1.8],
+        [466.16, 0.75], [466.16, 0.25], [440.00, 1.0], [349.23, 1.0], [392.00, 1.0], [349.23, 2.4],
+      ];
+
+      function playMusicBoxNote(freq, durSec) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const overtone = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const overGain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 1.15);
+
+        overGain.gain.setValueAtTime(0.0001, now);
+        overGain.gain.exponentialRampToValueAtTime(0.025, now + 0.015);
+        overGain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 0.6);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        gain.connect(audioCtx.destination);
+        overGain.connect(audioCtx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + durSec * 1.2);
+        overtone.stop(now + durSec * 0.7);
+      }
+
+      function scheduleNextNote() {
+        if (!musicPlaying) return;
+        const [freq, beats] = MELODY[noteIndex % MELODY.length];
+        const beatMs = 420;
+        const durMs = beats * beatMs;
+        playMusicBoxNote(freq, durMs / 1000);
+        noteIndex = (noteIndex + 1) % MELODY.length;
+        musicTimer = setTimeout(scheduleNextNote, durMs);
+      }
+
+      function toggleMusic() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          showToast('เบราว์เซอร์นี้ไม่รองรับเสียงดนตรี');
+          return;
+        }
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        musicPlaying = !musicPlaying;
+        document.getElementById('musicIcon').textContent = musicPlaying ? '🎵' : '🔇';
+        if (musicPlaying) {
+          noteIndex = 0;
+          scheduleNextNote();
+          showToast('เปิดเพลงกล่องดนตรี Happy Birthday 🎵');
+        } else if (musicTimer) {
+          clearTimeout(musicTimer);
+          musicTimer = null;
+        }
+      }
+
+      // =========================================================
+      // 7. Confetti & UI Button Handlers
+      // =========================================================
+      function fireConfetti() {
+        if (typeof window.confetti !== 'function') return;
+        const colors = ['#f472b6', '#fb7185', '#38bdf8', '#fde047', '#ffffff'];
+        window.confetti({
+          particleCount: 70,
+          spread: 75,
+          origin: { y: 0.72 },
+          colors,
+        });
+        setTimeout(() => {
+          window.confetti({
+            particleCount: 45,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0.1, y: 0.7 },
+            colors,
+          });
+          window.confetti({
+            particleCount: 45,
+            angle: 120,
+            spread: 55,
+            origin: { x: 0.9, y: 0.7 },
+            colors,
+          });
+        }, 220);
+      }
+
+      const zoomToggleBtn = document.getElementById('zoomToggleBtn');
+      const zoomIcon = document.getElementById('zoomIcon');
+      const zoomLabel = document.getElementById('zoomLabel');
+
+      function syncZoomButton() {
+        isZoomedPreset = targetZoom > 1.55;
+        zoomIcon.textContent = isZoomedPreset ? '🔎' : '🔍';
+        zoomLabel.textContent = isZoomedPreset ? 'ดูเต็มช่อ' : 'ซูมดูคำ';
+      }
+
+      zoomToggleBtn.addEventListener('click', () => {
+        if (targetZoom > 1.55) {
+          targetZoom = 1.0;
+          rotX = 0.12;
+        } else {
+          targetZoom = 2.25;
+          rotX = 0.16;
+        }
+        syncZoomButton();
+      });
+
+      const spinBtn = document.getElementById('spinBtn');
+      const spinIcon = document.getElementById('spinIcon');
+      spinBtn.addEventListener('click', () => {
+        autoSpin = !autoSpin;
+        spinIcon.textContent = autoSpin ? '⏸' : '▶';
+      });
+
+      document.getElementById('musicBtn').addEventListener('click', toggleMusic);
+      document.getElementById('confettiBtn').addEventListener('click', fireConfetti);
+
+      const cardModal = document.getElementById('cardModal');
+      const customizePanel = document.getElementById('customizePanel');
+
+      function openCard() {
+        cardModal.classList.remove('hidden');
+        cardModal.classList.add('flex');
+      }
+      function closeCard() {
+        cardModal.classList.add('hidden');
+        cardModal.classList.remove('flex');
+      }
+
+      document.getElementById('openCardBtn').addEventListener('click', openCard);
+      document.getElementById('closeCardBtn').addEventListener('click', closeCard);
+      cardModal.addEventListener('click', (e) => {
+        if (e.target === cardModal) closeCard();
+      });
+
+      document.getElementById('celebrateCardBtn').addEventListener('click', () => {
+        closeCard();
+        fireConfetti();
+        if (!musicPlaying) {
+          toggleMusic();
+        }
+      });
+
+      document.getElementById('customizeToggleBtn').addEventListener('click', () => {
+        customizePanel.classList.toggle('hidden');
+      });
+
+      document.getElementById('applyCustomBtn').addEventListener('click', () => {
+        currentName = inputNameEl.value.trim();
+        const nextMsg = inputMessageEl.value.trim();
+        if (nextMsg) currentMsg = nextMsg;
+        applyPersonalization();
+        customizePanel.classList.add('hidden');
+        showToast('อัปเดตข้อความในการ์ดแล้ว ✨');
+      });
+
+      document.getElementById('copyShareUrlBtn').addEventListener('click', () => {
+        const nextName = inputNameEl.value.trim() || currentName;
+        const nextMsg = inputMessageEl.value.trim() || currentMsg;
+        const query = `?to=${encodeURIComponent(nextName)}&msg=${encodeURIComponent(nextMsg)}`;
+        const fullText = window.location.protocol.startsWith('http')
+          ? `${window.location.origin}${window.location.pathname}${query}`
+          : query;
+
+        const copyFallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = fullText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('คัดลอกพารามิเตอร์ลิงก์แล้ว 📋');
+          } catch (_) {
+            showToast('ไม่สามารถคัดลอกได้อัตโนมัติ');
+          }
+          document.body.removeChild(ta);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fullText)
+            .then(() => showToast('คัดลอกลิงก์สำหรับแชร์แล้ว 📋'))
+            .catch(copyFallback);
+        } else {
+          copyFallback();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
